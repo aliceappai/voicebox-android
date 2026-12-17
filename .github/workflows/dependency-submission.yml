@@ -1,0 +1,41 @@
+name: Dependency submission
+
+# Sends the resolved Gradle dependency tree to GitHub's dependency graph, so Dependabot can raise
+# alerts for it.
+#
+# Why this exists: GitHub can't read Gradle build files on its own. Without this workflow the
+# repo's dependency graph lists only its GitHub Actions, and Dependabot stays silent about every
+# library in the app, which looks like "no vulnerabilities" but means "not scanned".
+#
+# Alerts are only raised for the DEFAULT branch, so this runs on pushes to `main`, and by hand
+# from the Actions tab. Each run replaces the previous snapshot. It resolves dependencies only:
+# nothing is built, tested, signed or published, and no secrets are used.
+#
+# Caching is disabled, so Gradle's proprietary "Enhanced Caching" component is never loaded (see
+# gradle/actions DISTRIBUTION.md). A cold run is a few minutes, and it only runs on merges to main.
+#
+# gradle/actions is pinned to v6, its current major.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write   # the Dependency submission API needs it; nothing is pushed
+
+jobs:
+  gradle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Generate and submit dependency graph
+        uses: gradle/actions/dependency-submission@v6
+        with:
+          cache-disabled: true
